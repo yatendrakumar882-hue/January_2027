@@ -338,7 +338,6 @@ module.exports = async function handler(req, res) {
         return { email: item.email, success: false, ...firstInfo };
       }
 
-      // Drop stale socket and retry once using STARTTLS fallback on port 587 if connection failed
       dropCachedTransporter(cleanGmail, cleanPass);
       const usePort587 = ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNRESET"].includes(firstInfo.code);
       await wait(700);
@@ -389,7 +388,6 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // Backward-compatible single-recipient response
   if (!isBatchMode) {
     const single = results[0];
     if (single.success) {
