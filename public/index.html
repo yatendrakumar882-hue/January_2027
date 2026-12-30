@@ -39,7 +39,11 @@
       background: #f1f5f9; color: #334155; border: none; border-radius: 6px;
       padding: 5px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
     }
-    .hint { font-size: 12px; color: #64748b; margin-top: 5px; }
+    .hint { font-size: 12px; color: #64748b; margin-top: 5px; line-height: 1.4; }
+    .inbox-check {
+      display: none; margin-top: 10px; padding: 9px 11px; border-radius: 8px;
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.45;
+    }
     .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
     .check input { width: auto; }
     .delay-box {
@@ -95,11 +99,13 @@
         </div>
 
         <label for="subject">Subject</label>
-        <input type="text" id="subject" placeholder="Write a natural subject line" />
+        <input type="text" id="subject" placeholder="e.g. Quick question about your website" />
 
         <label for="message">Message</label>
-        <textarea id="message" rows="6" placeholder="Hi {{name}},&#10;&#10;Write your message here..."></textarea>
-        <div class="hint">Plain text hits inbox best &bull; Tags: {{name}}, {{email}}</div>
+        <textarea id="message" rows="6" placeholder="{Hi|Hello} {{name}},&#10;&#10;Write a short, natural message..."></textarea>
+        <div class="hint">Plain text hits inbox best &bull; Tags: <code>{{name}}</code>, <code>{{email}}</code>, <code>{Hi|Hello}</code></div>
+
+        <div id="inboxCheck" class="inbox-check"></div>
 
         <div class="check">
           <input type="checkbox" id="isHtml" />
@@ -120,9 +126,9 @@
         <div class="delay-box">
           <div>
             <div style="font-weight:600;font-size:13px;">Delay (seconds)</div>
-            <div class="hint" style="margin:2px 0 0;">0 = Fast (~25 emails in 4–6s) &bull; 1–2s = Safer inbox</div>
+            <div class="hint" style="margin:2px 0 0;">0.1, 0.2, 0.3, 0.4, 0.5... (0.1 = fastest)</div>
           </div>
-          <input type="number" id="delaySec" value="0" min="0" max="60" step="0.5" style="width:74px;text-align:center;" />
+          <input type="number" id="delaySec" value="0.1" min="0.1" max="60" step="0.1" style="width:78px;text-align:center;" />
         </div>
 
         <div class="btns">
@@ -149,6 +155,11 @@
     let failedQueue = [];
 
     const emailRegex = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
+    const spamPhrases = [
+      "1st page", "first page", "not showing", "free", "urgent", "act now",
+      "click here", "buy now", "guaranteed", "limited time", "winner", "cash bonus",
+      "make money", "100%", "no cost", "risk free", "seo report", "rankings"
+    ];
 
     function togglePw() {
       const el = document.getElementById("appPassword");
@@ -157,6 +168,44 @@
       el.type = show ? "text" : "password";
       btn.textContent = show ? "Hide" : "Show";
     }
+
+    function runInboxCheck() {
+      const senderName = document.getElementById("senderName").value.trim();
+      const subject = document.getElementById("subject").value.trim();
+      const message = document.getElementById("message").value.trim();
+      const combined = `${subject} ${message}`.toLowerCase();
+      const warnings = [];
+
+      if (subject && subject.split(/\s+/).length === 1) {
+        warnings.push(`1-word subject ("${subject}") often goes to spam — try 3–6 natural words.`);
+      }
+      if (subject && subject.length >= 6 && subject === subject.toUpperCase() && /[A-Z]/.test(subject)) {
+        warnings.push("Avoid ALL-CAPS subject line.");
+      }
+      if (/!{2,}/.test(subject) || /\${2,}/.test(subject)) {
+        warnings.push("Avoid repeated '!' or '$' in subject.");
+      }
+      if (!senderName && (subject || message)) {
+        warnings.push("Add a real Sender Name for better inbox trust.");
+      }
+
+      const found = spamPhrases.filter(p => combined.includes(p));
+      if (found.length > 0) {
+        warnings.push(`Spam-sensitive word(s): ${found.slice(0, 4).join(", ")}. Rephrase naturally.`);
+      }
+
+      const box = document.getElementById("inboxCheck");
+      if (warnings.length > 0) {
+        box.style.display = "block";
+        box.textContent = "Inbox Check: " + warnings.join(" ");
+      } else {
+        box.style.display = "none";
+      }
+    }
+
+    document.getElementById("senderName").addEventListener("input", runInboxCheck);
+    document.getElementById("subject").addEventListener("input", runInboxCheck);
+    document.getElementById("message").addEventListener("input", runInboxCheck);
 
     function parseList() {
       const raw = document.getElementById("recipients").value;
@@ -268,7 +317,9 @@
       const subject = document.getElementById("subject").value.trim();
       const message = document.getElementById("message").value.trim();
       const isHtml = document.getElementById("isHtml").checked;
-      const delaySec = Math.min(Math.max(Number(document.getElementById("delaySec").value) || 0, 0), 60);
+      const rawDelay = Number(document.getElementById("delaySec").value);
+      const delaySec = Number.isFinite(rawDelay) ? Math.min(Math.max(Math.round(rawDelay * 10) / 10, 0.1), 60) : 0.1;
+      document.getElementById("delaySec").value = String(delaySec);
 
       if (!emailRegex.test(gmailId) || appPassword.length < 8 || !subject || !message) {
         showStatus("Please fill Sender Gmail, App Password, Subject, and Message.", "error");
@@ -293,9 +344,17 @@
       retryBtn.style.display = "none";
       stopBtn.style.display = "inline-block";
 
-      // Fast mode (delay = 0): send up to 25 emails in 1 parallel pooled call (~4-6s)
-      const batchSize = delaySec === 0 ? 25 : 1;
-      const basePayload = { senderName, gmailId, appPassword, subject, message, isHtml, delayMs: 0 };
+      // Pooled batch sizing matched to delay so speed stays fast without timeouts
+      const batchSize = delaySec <= 0.2 ? 15 : delaySec <= 0.5 ? 10 : delaySec <= 1.5 ? 5 : 1;
+      const basePayload = {
+        senderName,
+        gmailId,
+        appPassword,
+        subject,
+        message,
+        isHtml,
+        delayMs: batchSize > 1 ? Math.round(delaySec * 1000) : 0,
+      };
       const map = new Map(queue.map(i => [i.email, i]));
 
       let sent = 0;
@@ -341,7 +400,6 @@
             showStatus(err.message, "error");
             return;
           }
-          // If a large fast batch times out, split into smaller chunks of 5, then 1
           if (chunk.length > 5) {
             for (let k = 0; k < chunk.length && !stopRequested && !fatal; k += 5) {
               await sendChunkWithFallback(chunk.slice(k, k + 5));
@@ -365,7 +423,7 @@
         const chunk = queue.slice(i, i + batchSize);
         showStatus(`Sending ${i + 1}–${Math.min(i + chunk.length, queue.length)} of ${queue.length}...`);
         await sendChunkWithFallback(chunk);
-        if (i + batchSize < queue.length && delaySec > 0 && !stopRequested && !fatal) {
+        if (i + batchSize < queue.length && !stopRequested && !fatal) {
           await sleep(Math.round(delaySec * 1000));
         }
       }
