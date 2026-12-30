@@ -1,12 +1,6 @@
 {
   "name": "gmail-bulk-sender",
   "version": "1.0.0",
-  "scripts": {
-    "build": "echo ---ROOT--- && ls -la && echo ---API--- && ls -la api && echo ---PUBLIC--- && ls -la public"
-  },
-  "engines": {
-    "node": ">=18.x"
-  },
   "dependencies": {
     "nodemailer": "^6.9.16"
   }
