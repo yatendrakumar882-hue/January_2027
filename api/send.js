@@ -8,8 +8,17 @@ const MAX_CACHE_SIZE = 5;
 
 function cleanLine(value) {
   return String(value || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/[\r\n\0]+/g, " ")
     .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanBody(value) {
+  return String(value || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
@@ -60,12 +69,25 @@ function htmlToText(html) {
     .trim();
 }
 
+// Natural message variation for {Hi|Hello|Hey} without touching {{name}} / {{email}} or CSS
+function applySpintax(text) {
+  return String(text || "").replace(/\{([^{}|;]+(?:\|[^{}|;]+)+)\}/g, (_, group) => {
+    const options = group.split("|").map(s => s.trim()).filter(Boolean);
+    if (options.length === 0) return "";
+    return options[Math.floor(Math.random() * options.length)];
+  });
+}
+
 function personalize(template, name, email, forHtml = false) {
   const safeName = forHtml ? escapeHtml(name) : name;
   const safeEmail = forHtml ? escapeHtml(email) : email;
   return String(template || "")
     .replace(/\{\{\s*name\s*\}\}/gi, safeName)
     .replace(/\{\{\s*email\s*\}\}/gi, safeEmail);
+}
+
+function renderTemplate(template, name, email, forHtml = false) {
+  return personalize(applySpintax(template), name, email, forHtml);
 }
 
 function cacheKey(user, pass) {
@@ -227,7 +249,7 @@ module.exports = async function handler(req, res) {
   const cleanPass = String(appPassword || "").replace(/\s+/g, "");
   const cleanSender = cleanLine(senderName).replace(/[<>"]/g, "").slice(0, 78);
   const cleanSubject = cleanLine(subject);
-  const rawMessage = String(message || "").trim();
+  const rawMessage = cleanBody(message);
   const recipients = normalizeRecipients(body);
 
   if (!cleanGmail || !EMAIL_REGEX.test(cleanGmail)) {
@@ -243,7 +265,6 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "At least one valid recipient email is required" });
   }
 
-  // Keep headers minimal and natural so Gmail signs it exactly like a normal web-sent email
   const fromField = cleanSender ? { name: cleanSender, address: cleanGmail } : cleanGmail;
   const safeDelayMs = Math.min(Math.max(Number(delayMs) || 0, 0), 3000);
   const transporter = getTransporter(cleanGmail, cleanPass);
@@ -252,15 +273,15 @@ module.exports = async function handler(req, res) {
     const mail = {
       from: fromField,
       to: item.email,
-      subject: cleanLine(personalize(cleanSubject, item.name, item.email, false)),
+      subject: cleanLine(renderTemplate(cleanSubject, item.name, item.email, false)),
     };
 
     if (isHtml) {
-      const html = personalize(rawMessage, item.name, item.email, true);
+      const html = renderTemplate(rawMessage, item.name, item.email, true);
       mail.html = html;
       mail.text = htmlToText(html) || html.replace(/<[^>]+>/g, " ").trim();
     } else {
-      mail.text = personalize(rawMessage, item.name, item.email, false);
+      mail.text = renderTemplate(rawMessage, item.name, item.email, false);
     }
 
     return mail;
@@ -304,11 +325,12 @@ module.exports = async function handler(req, res) {
   let authError = false;
   let rateLimit = false;
 
-  // Fast mode (delay = 0): up to 5 parallel pooled connections -> ~25 emails in 4-6s
-  const concurrency = safeDelayMs === 0 ? Math.min(5, recipients.length) : 1;
+  // Balanced pooled concurrency matched to requested delay (fast yet smooth for Gmail)
+  const maxWorkers = safeDelayMs <= 200 ? 3 : safeDelayMs <= 500 ? 2 : 1;
+  const concurrency = Math.min(maxWorkers, recipients.length);
 
   const worker = async (workerId) => {
-    if (workerId > 0) await wait(workerId * 75);
+    if (workerId > 0) await wait(workerId * Math.max(80, Math.min(safeDelayMs, 250)));
     while (nextIndex < recipients.length && !authError && !rateLimit) {
       const idx = nextIndex++;
       const resItem = await sendOne(recipients[idx]);
@@ -322,7 +344,7 @@ module.exports = async function handler(req, res) {
         if (resItem.rateLimit) rateLimit = true;
       }
 
-      if (concurrency === 1 && safeDelayMs > 0 && nextIndex < recipients.length && !authError && !rateLimit) {
+      if (safeDelayMs > 0 && nextIndex < recipients.length && !authError && !rateLimit) {
         await wait(safeDelayMs);
       }
     }
