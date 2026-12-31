@@ -3,122 +3,138 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bulk Email Sender</title>
+  <title>Email Sender</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f4f7fb; color: #1e293b; font-size: 15px; }
     .topbar {
       background: #fff; border-bottom: 1px solid #e2e8f0;
-      padding: 14px 24px; display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;
     }
     .brand { font-weight: 700; font-size: 17px; color: #0f172a; }
-    .container { max-width: 1080px; margin: 24px auto; padding: 0 16px; }
-    .status-bar {
-      display: none; margin-bottom: 16px; padding: 12px 16px; border-radius: 10px;
+    .wrap { max-width: 980px; margin: 24px auto; padding: 0 16px; }
+    .status {
+      display: none; margin-bottom: 14px; padding: 11px 14px; border-radius: 10px;
       background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: 500;
     }
-    .status-bar.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .status.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .status.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
     .card {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
-      padding: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;
     }
-    .card h2 { margin: 0 0 4px; font-size: 17px; }
-    .sub { color: #64748b; font-size: 13px; margin-bottom: 18px; }
-    label { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    label { display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; margin: 12px 0 5px; }
     input, textarea {
       width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
-      font-size: 15px; outline: none; transition: border-color 0.2s;
+      font-size: 14px; outline: none; background: #fff;
     }
     input:focus, textarea:focus { border-color: #2563eb; }
     textarea { resize: vertical; }
-    .hint { font-size: 12px; color: #64748b; margin-top: 6px; }
-    .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
-    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
-    .checkbox-row input { width: auto; }
-    .info-box {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
-      padding: 12px 14px; margin-top: 14px;
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 60px; }
+    .pw-toggle {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      background: #f1f5f9; color: #334155; border: none; border-radius: 6px;
+      padding: 5px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
     }
-    .btn-group { display: flex; gap: 10px; margin-top: 18px; }
-    button {
-      border: none; border-radius: 8px; padding: 12px 18px; font-size: 15px;
-      font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+    .hint { font-size: 12px; color: #64748b; margin-top: 5px; }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+    .check input { width: auto; }
+    .delay-box {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 10px 12px; margin-top: 12px;
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary { background: #2563eb; color: #fff; flex: 1; }
+    .btns { display: flex; gap: 8px; margin-top: 14px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 11px 16px; font-size: 14px;
+      font-weight: 600; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-send { background: #2563eb; color: #fff; flex: 1; }
+    .btn-retry { background: #0f172a; color: #fff; display: none; }
     .btn-stop { background: #dc2626; color: #fff; display: none; }
-    .btn-reset { background: #f1f5f9; color: #334155; padding: 7px 14px; font-size: 13px; }
+    .btn-clear { background: #f1f5f9; color: #334155; padding: 7px 12px; font-size: 13px; }
+    .counts {
+      display: none; gap: 16px; margin-top: 12px; font-size: 13px; font-weight: 600;
+    }
+    .ok { color: #059669; }
+    .bad { color: #dc2626; }
     .log {
-      margin-top: 14px; max-height: 180px; overflow-y: auto;
-      font-size: 13px; line-height: 1.6; color: #334155;
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;
-      display: none;
+      display: none; margin-top: 12px; max-height: 210px; overflow-y: auto;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 10px; font-size: 13px; line-height: 1.6;
     }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="brand">Bulk Email Sender</div>
-    <button class="btn-reset" onclick="resetRecipients()">Clear Recipients</button>
+    <div class="brand">Email Sender</div>
+    <button type="button" class="btn btn-clear" onclick="clearList()">Clear</button>
   </div>
 
-  <div class="container">
-    <div id="statusBar" class="status-bar"></div>
+  <div class="wrap">
+    <div id="statusBar" class="status"></div>
 
     <div class="grid">
-      <!-- Sender Details -->
       <div class="card">
-        <h2>Sender Details</h2>
-        <div class="sub">Configure your Gmail SMTP account</div>
+        <h2>Sender</h2>
 
-        <label>Sender Name</label>
-        <input type="text" id="senderName" placeholder="e.g. Rani" />
+        <label for="senderName">Sender Name</label>
+        <input type="text" id="senderName" placeholder="e.g. Rahul" />
 
-        <label>Gmail Address</label>
-        <input type="email" id="gmailId" placeholder="yourname@gmail.com" />
+        <label for="gmailId">Gmail Address</label>
+        <input type="email" id="gmailId" placeholder="yourname@gmail.com" autocomplete="email" />
 
-        <label>Gmail App Password</label>
-        <input type="password" id="appPassword" placeholder="16-digit app password" />
+        <label for="appPassword">Gmail App Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="appPassword" placeholder="16-digit app password" autocomplete="off" />
+          <button type="button" class="pw-toggle" onclick="togglePw()">Show</button>
+        </div>
 
-        <label>Email Subject</label>
-        <input type="text" id="subject" placeholder="Enter subject line" />
+        <label for="subject">Subject</label>
+        <input type="text" id="subject" placeholder="Enter subject" />
 
-        <label>Message Body</label>
-        <textarea id="message" rows="5" placeholder="Write your message here..."></textarea>
-        <div class="hint">Personalization: <code>{{name}}</code> and <code>{{email}}</code></div>
+        <label for="message">Message</label>
+        <textarea id="message" rows="6" placeholder="Write your message here..."></textarea>
+        <div class="hint">Tags: {{name}}, {{email}}</div>
 
-        <div class="checkbox-row">
+        <div class="check">
           <input type="checkbox" id="isHtml" />
-          <span>Send message as HTML</span>
+          <label for="isHtml" style="margin:0;font-weight:500;cursor:pointer;">Send as HTML</label>
         </div>
       </div>
 
-      <!-- Recipients -->
       <div class="card">
         <h2>Recipients</h2>
-        <div class="sub">Add email addresses (line by line or comma separated)</div>
 
-        <label>
-          <span>Recipient Email Addresses</span>
-          <span id="countLabel" style="font-weight:500;color:#64748b;">0 / 25 valid</span>
+        <label for="recipients">
+          <span>Email List</span>
+          <span id="countLabel" style="font-weight:500;color:#64748b;">0 valid</span>
         </label>
-        <textarea id="recipients" rows="8" placeholder="example1@gmail.com&#10;example2@gmail.com"></textarea>
-        <div class="hint">Maximum 25 recipients per batch</div>
+        <textarea id="recipients" rows="9" placeholder="example1@gmail.com&#10;Name <example2@gmail.com>"></textarea>
+        <div id="listHint" class="hint">Line by line or comma separated</div>
 
-        <div class="info-box">
+        <div class="delay-box">
           <div>
-            <div style="font-weight:600;">Delay between emails (seconds)</div>
-            <div class="hint" style="margin:2px 0 0;">Helps avoid spam limits</div>
+            <div style="font-weight:600;font-size:13px;">Delay (seconds)</div>
+            <div class="hint" style="margin:2px 0 0;">0.1, 0.2, 0.3, 0.4, 0.5...</div>
           </div>
-          <input type="number" id="delaySec" value="2" min="0" max="60" style="width:74px;text-align:center;" />
+          <input type="number" id="delaySec" value="0.1" min="0.1" max="60" step="0.1" style="width:78px;text-align:center;" />
         </div>
 
-        <div class="btn-group">
-          <button id="sendBtn" class="btn-primary" onclick="startSending()">Send Emails</button>
-          <button id="stopBtn" class="btn-stop" onclick="stopSending()">Stop</button>
+        <div class="btns">
+          <button id="sendBtn" type="button" class="btn btn-send" onclick="startSending(false)">Send Emails</button>
+          <button id="retryBtn" type="button" class="btn btn-retry" onclick="startSending(true)">Retry Failed</button>
+          <button id="stopBtn" type="button" class="btn btn-stop" onclick="stopSending()">Stop</button>
+        </div>
+
+        <div id="countsBox" class="counts">
+          <span class="ok" id="sentCount">Sent: 0</span>
+          <span class="bad" id="failCount">Failed: 0</span>
+          <span id="leftCount">Left: 0</span>
         </div>
 
         <div id="logBox" class="log"></div>
@@ -128,116 +144,258 @@
 
   <script>
     let stopRequested = false;
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let isRunning = false;
+    let controller = null;
+    let failedQueue = [];
 
-    function parseEmails() {
+    const emailRegex = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
+
+    function togglePw() {
+      const el = document.getElementById("appPassword");
+      const btn = document.querySelector(".pw-toggle");
+      const show = el.type === "password";
+      el.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    }
+
+    function parseList() {
       const raw = document.getElementById("recipients").value;
-      const list = raw
-        .split(/[\n,;]+/)
-        .map(e => e.trim())
-        .filter(e => emailRegex.test(e));
-      return [...new Set(list)].slice(0, 25);
+      const parts = raw.split(/[\r\n,;]+/).map(s => s.trim()).filter(Boolean);
+      const seen = new Set();
+      const valid = [];
+      let dup = 0;
+
+      for (const p of parts) {
+        let name = "";
+        let email = p;
+        const m = p.match(/^([^<]+)<([^>]+)>$/);
+        if (m) {
+          name = m[1].replace(/["']/g, "").trim();
+          email = m[2].trim();
+        }
+        const clean = email.toLowerCase();
+        if (!emailRegex.test(clean)) continue;
+        if (seen.has(clean)) { dup++; continue; }
+        seen.add(clean);
+        valid.push({ email: clean, name });
+      }
+      return { valid, dup };
     }
 
     document.getElementById("recipients").addEventListener("input", () => {
-      const valid = parseEmails();
-      document.getElementById("countLabel").textContent = `${valid.length} / 25 valid`;
+      const { valid, dup } = parseList();
+      document.getElementById("countLabel").textContent = `${valid.length} valid`;
+      document.getElementById("listHint").textContent =
+        dup > 0 ? `${dup} duplicate removed` : "Line by line or comma separated";
     });
 
-    function showStatus(text, isError = false) {
+    function showStatus(text, type = "ok") {
       const bar = document.getElementById("statusBar");
       bar.style.display = "block";
-      bar.className = "status-bar" + (isError ? " error" : "");
+      bar.className = "status" + (type === "error" ? " error" : type === "warn" ? " warn" : "");
       bar.textContent = text;
     }
 
-    function addLog(text) {
+    function addLog(text, isErr = false) {
       const box = document.getElementById("logBox");
       box.style.display = "block";
       const line = document.createElement("div");
+      line.className = isErr ? "bad" : "ok";
       line.textContent = text;
       box.appendChild(line);
       box.scrollTop = box.scrollHeight;
     }
 
+    function updateCounts(sent, failed, total) {
+      document.getElementById("countsBox").style.display = "flex";
+      document.getElementById("sentCount").textContent = `Sent: ${sent}`;
+      document.getElementById("failCount").textContent = `Failed: ${failed}`;
+      document.getElementById("leftCount").textContent = `Left: ${Math.max(0, total - sent - failed)}`;
+    }
+
     function stopSending() {
       stopRequested = true;
-      addLog("Stopping after current email...");
+      if (controller) controller.abort();
     }
 
-    function resetRecipients() {
+    function clearList() {
+      if (isRunning) return;
       document.getElementById("recipients").value = "";
-      document.getElementById("countLabel").textContent = "0 / 25 valid";
+      document.getElementById("countLabel").textContent = "0 valid";
+      failedQueue = [];
+      document.getElementById("retryBtn").style.display = "none";
     }
 
-    async function startSending() {
+    async function sendBatch(payload, batch) {
+      controller = new AbortController();
+      const res = await fetch("/api/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, recipients: batch }),
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`HTTP ${res.status} invalid response`);
+      }
+      if (!Array.isArray(data.results)) {
+        if (!res.ok) {
+          const err = new Error(data.error || `HTTP ${res.status}`);
+          err.fatal = Boolean(data.authError || data.rateLimit);
+          throw err;
+        }
+      }
+      return data;
+    }
+
+    async function sleep(ms) {
+      if (ms <= 0 || stopRequested) return;
+      await new Promise(resolve => {
+        const t = setTimeout(resolve, ms);
+        if (controller) controller.signal.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+      });
+    }
+
+    async function startSending(retryOnly = false) {
+      if (isRunning) return;
+
       const senderName = document.getElementById("senderName").value.trim();
-      const gmailId = document.getElementById("gmailId").value.trim();
-      const appPassword = document.getElementById("appPassword").value.trim();
+      const gmailId = document.getElementById("gmailId").value.trim().toLowerCase();
+      const appPassword = document.getElementById("appPassword").value.replace(/\s+/g, "");
       const subject = document.getElementById("subject").value.trim();
       const message = document.getElementById("message").value.trim();
       const isHtml = document.getElementById("isHtml").checked;
-      const delaySec = Number(document.getElementById("delaySec").value) || 0;
-      const emails = parseEmails();
+      const rawDelay = Number(document.getElementById("delaySec").value);
+      const delaySec = Number.isFinite(rawDelay) ? Math.min(Math.max(Math.round(rawDelay * 10) / 10, 0.1), 60) : 0.1;
+      document.getElementById("delaySec").value = String(delaySec);
 
-      if (!gmailId || !appPassword || !subject || !message) {
-        showStatus("Please fill Sender Gmail, App Password, Subject, and Message.", true);
-        return;
-      }
-      if (emails.length === 0) {
-        showStatus("Please enter at least 1 valid recipient email.", true);
+      if (!emailRegex.test(gmailId) || appPassword.length < 8 || !subject || !message) {
+        showStatus("Please fill Sender Gmail, App Password, Subject, and Message.", "error");
         return;
       }
 
+      const queue = retryOnly ? [...failedQueue] : parseList().valid;
+      if (queue.length === 0) {
+        showStatus("Please add at least 1 valid recipient email.", "error");
+        return;
+      }
+
+      isRunning = true;
       stopRequested = false;
+      failedQueue = [];
+
       const sendBtn = document.getElementById("sendBtn");
+      const retryBtn = document.getElementById("retryBtn");
       const stopBtn = document.getElementById("stopBtn");
-      const logBox = document.getElementById("logBox");
-      logBox.innerHTML = "";
+      document.getElementById("logBox").textContent = "";
       sendBtn.disabled = true;
+      retryBtn.style.display = "none";
       stopBtn.style.display = "inline-block";
+
+      const batchSize = delaySec <= 0.2 ? 15 : delaySec <= 0.5 ? 10 : delaySec <= 1.5 ? 5 : 1;
+      const basePayload = {
+        senderName,
+        gmailId,
+        appPassword,
+        subject,
+        message,
+        isHtml,
+        delayMs: batchSize > 1 ? Math.round(delaySec * 1000) : 0,
+      };
+      const map = new Map(queue.map(i => [i.email, i]));
 
       let sent = 0;
       let failed = 0;
+      let fatal = false;
+      const startedAt = Date.now();
 
-      for (let i = 0; i < emails.length; i++) {
-        if (stopRequested) break;
-        const recipient = emails[i];
-        showStatus(`Sending ${i + 1} of ${emails.length}: ${recipient}...`);
+      updateCounts(0, 0, queue.length);
 
-        try {
-          const res = await fetch("/api/send", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              senderName, gmailId, appPassword, subject, message, recipient, isHtml
-            })
-          });
-          const data = await res.json();
-          if (res.ok && data.success) {
+      const handleData = (data) => {
+        for (const r of (data.results || [])) {
+          if (r.success) {
             sent++;
-            addLog(`✅ Sent to ${recipient}`);
+            addLog(`✓ ${r.email}`);
           } else {
             failed++;
-            addLog(`❌ Failed (${recipient}): ${data.error || "Unknown error"}`);
+            failedQueue.push(map.get(r.email) || { email: r.email, name: "" });
+            addLog(`✕ ${r.email}: ${r.error || "Failed"}`, true);
           }
-        } catch (err) {
-          failed++;
-          addLog(`❌ Network error (${recipient}): ${err.message}`);
         }
+        updateCounts(sent, failed, queue.length);
+        if (data.authError || data.rateLimit) {
+          fatal = true;
+          showStatus(
+            data.authError
+              ? "Gmail login failed. Check 2-Step Verification and App Password."
+              : "Gmail daily sending limit reached.",
+            "error"
+          );
+        }
+      };
 
-        if (i < emails.length - 1 && delaySec > 0 && !stopRequested) {
-          await new Promise(r => setTimeout(r, delaySec * 1000));
+      const sendChunkWithFallback = async (chunk) => {
+        try {
+          const data = await sendBatch(basePayload, chunk);
+          handleData(data);
+        } catch (err) {
+          if (stopRequested || err.name === "AbortError") return;
+          if (err.fatal) {
+            fatal = true;
+            for (const item of chunk) { failed++; failedQueue.push(item); }
+            updateCounts(sent, failed, queue.length);
+            showStatus(err.message, "error");
+            return;
+          }
+          if (chunk.length > 5) {
+            for (let k = 0; k < chunk.length && !stopRequested && !fatal; k += 5) {
+              await sendChunkWithFallback(chunk.slice(k, k + 5));
+            }
+          } else if (chunk.length > 1) {
+            for (const one of chunk) {
+              if (stopRequested || fatal) break;
+              await sendChunkWithFallback([one]);
+            }
+          } else {
+            failed++;
+            failedQueue.push(chunk[0]);
+            addLog(`✕ ${chunk[0].email}: ${err.message}`, true);
+            updateCounts(sent, failed, queue.length);
+          }
+        }
+      };
+
+      for (let i = 0; i < queue.length; i += batchSize) {
+        if (stopRequested || fatal) break;
+        const chunk = queue.slice(i, i + batchSize);
+        showStatus(`Sending ${i + 1}–${Math.min(i + chunk.length, queue.length)} of ${queue.length}...`);
+        await sendChunkWithFallback(chunk);
+        if (i + batchSize < queue.length && !stopRequested && !fatal) {
+          await sleep(Math.round(delaySec * 1000));
         }
       }
 
-      showStatus(
-        `Done! Successfully sent ${sent} of ${emails.length} emails` +
-        (failed > 0 ? ` (${failed} failed).` : "."),
-        failed > 0 && sent === 0
-      );
+      if (!fatal) {
+        const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+        showStatus(
+          `Done! Sent ${sent} of ${queue.length} emails in ${secs}s` +
+          (failed > 0 ? ` (${failed} failed).` : "."),
+          failed > 0 && sent === 0 ? "error" : failed > 0 ? "warn" : "ok"
+        );
+      }
+
+      if (failedQueue.length > 0 && !fatal) {
+        retryBtn.style.display = "inline-block";
+        retryBtn.textContent = `Retry Failed (${failedQueue.length})`;
+      }
+
       sendBtn.disabled = false;
       stopBtn.style.display = "none";
+      controller = null;
+      isRunning = false;
     }
   </script>
 </body>
